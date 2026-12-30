@@ -1,0 +1,72 @@
+# Builds the Linux test version (VST3, x86-64) and checks it on three versions of Ubuntu.
+# It publishes nothing: the package is only kept with the run, under "Artifacts".
+name: Linux test build
+on:
+  push:
+    branches: [linux]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  IPLUG2: 04619fa22e87946e4a01a95dff5b0c7fb4d91f2b    # the version of 19 December 2026
+  VST3_SDK: v3.8.1_build_84
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04                             # the oldest standard machine, so that the plug-in runs on older systems too. GitHub ends it on 17 April 2027 (actions/runner-images issue 14254): then build in the container ubuntu:22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get the libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang ninja-build pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev libx11-dev libxtst-dev
+      - name: Get iPlug2 and the VST3 SDK
+        run: |
+          git init -q iPlug2 && cd iPlug2
+          git fetch -q --depth 1 https://github.com/iPlug2/iPlug2 $IPLUG2 && git checkout -q FETCH_HEAD
+          cd Dependencies/IPlug && rm -rf VST3_SDK
+          git clone -q --depth 1 --branch $VST3_SDK --recurse-submodules --shallow-submodules https://github.com/steinbergmedia/vst3sdk VST3_SDK
+      - name: Build the plug-in and the checks
+        run: |
+          cmake -S plugin -B build/plugin -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DIPLUG2_DIR=$PWD/iPlug2 -DIPLUG_DEPLOY_PLUGINS=OFF
+          cmake --build build/plugin --target SineGrand-vst3 host render
+      - name: Build Steinberg's validator
+        run: |
+          cmake -S iPlug2/Dependencies/IPlug/VST3_SDK -B build/sdk -G Ninja -DCMAKE_BUILD_TYPE=Release -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF > sdk.log || { tail -40 sdk.log; exit 1; }
+          cmake --build build/sdk --target validator > sdk.log 2>&1 || { grep -A5 "error" sdk.log | head -60; exit 1; }
+      - name: Does it sound like the browser version?
+        run: node tools/same_sound.mjs build/plugin/render
+      - name: Pack
+        run: |
+          python3 tools/package.py iPlug2
+          mkdir -p checks && cp build/plugin/{host,render} $(find build/sdk/bin -name validator -type f | head -1) checks/
+          tar -cf checks.tar checks
+      - uses: actions/upload-artifact@v7
+        with: { name: SineGrand-linux-test, path: dist/*.tar.gz, if-no-files-found: error }
+      - uses: actions/upload-artifact@v7
+        with: { name: checks, path: checks.tar, retention-days: 3 }
+
+  check:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix: { linux: [ubuntu-22.04, ubuntu-24.04, ubuntu-26.04] }
+    runs-on: ${{ matrix.linux }}
+    timeout-minutes: 30
+    env: { SHARED_COMPUTER: 1 }                        # these machines are shared, so how long things take is told but not judged
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+      - name: Install what INSTALL.txt asks for, and a pretend screen
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libwebkit2gtk-4.1-0 xvfb xauth libxtst6 locales
+          sudo locale-gen de_DE.UTF-8
+      - run: tar -xf checks/checks.tar && bash tools/check_linux.sh SineGrand-linux-test/*.tar.gz checks reports
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "reports-${{ matrix.linux }}", path: reports }

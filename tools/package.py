@@ -1,15 +1,18 @@
 """Pack the built plug-in for people who only want to play: dist/SineGrand-<version>-windows-vst3.zip, with every licence text that has to go along.
 On a Mac: dist/SineGrand-<version>-macos-test.zip, with the Audio Unit and the VST3.
+On Linux: dist/SineGrand-<version>-linux-x86_64-test.tar.gz, with the VST3.
 usage: python tools/package.py <iPlug2 folder>     build the plug-in first, see plugin/README.md"""
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 IPLUG, BUILD, MAC = Path(sys.argv[1]), ROOT / "build" / "plugin", sys.platform == "darwin"
+LINUX = sys.platform.startswith("linux")
 read = lambda p: Path(p).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n").strip()
 
 assert not (ROOT / "data/STAND-IN.txt").exists() or "--try" in sys.argv, "data/ holds stand-in numbers, not the measured ones. --try packs it anyway, to test, never to pass on"
@@ -21,9 +24,12 @@ json = "Copyright (c) 2013-2026 Niels Lohmann\n\n" + mit[mit.index("Permission i
 texts = [
     ("Salamander Grand Piano V3 by Alexander Holm, the recordings Salamander was measured from (CC BY 3.0)", read(ROOT / "licences" / "CC-BY-3.0.txt")),
     ("bitKlavier Grand Sample Library, Piano Bar and Stage Lid ORTF Mic Images, by Matthew Wang, Andrés Villalta, Jeffrey Gordon, Katie Chou, Christien Ayers and Daniel Trueman, Princeton University, the recordings Concert D was measured from (CC BY 4.0)", read(ROOT / "licences" / "CC-BY-4.0.txt")), ("iPlug2", read(IPLUG / "LICENSE.txt")), ("WDL", wdl), ("VST3 SDK", mit), ("JSON for Modern C++ (MIT License)", json),
-] + ([] if MAC else [
+] + ([] if MAC or LINUX else [
     ("WebView2 SDK", read(BUILD / "_deps/webview2/LICENSE.txt") + "\n\n" + read(BUILD / "_deps/webview2/NOTICE.txt")), ("WIL", read(BUILD / "_deps/wil-src/LICENSE")),
-])
+]) + ([("GNU libstdc++ and libgcc", """Parts of the C++ library of GCC are built into SineGrand.so. They are under the GNU General Public License, version 3,
+with the GCC Runtime Library Exception, version 3.1, which allows this without passing the GPL on to the plug-in:
+https://www.gnu.org/licenses/gcc-exception-3.1.html
+WebKitGTK and GTK are not in this package. The plug-in uses the ones of your system.""")] if LINUX else [])
 licences = "\n\n\n".join(f"{'=' * 80}\n{name}\n{'=' * 80}\n\n{text}" for name, text in texts) + "\n"
 credit = """There are two pianos in it, the switch is under the name at the top right.
 Concert D was measured from the "bitKlavier Grand Sample Library" (Piano Bar and Stage Lid ORTF Mic Images)
@@ -194,6 +200,35 @@ VST 是 Steinberg Media Technologies GmbH 的註冊商標。
 Audio Units、GarageBand、Logic Pro 和 macOS 是 Apple Inc. 的商標。
 
 {credit}"""
+howto_linux = f"""Sine Grand {version}, TEST BUILD for 64-bit Linux (x86-64), VST®3
+
+This is a test build. It was built and checked by a machine in a small test program, not yet in a real DAW;
+please expect rough edges and do not use it for work you cannot afford to lose.
+
+1. Install WebKitGTK, which shows the window. Without it the DAW cannot load the plug-in at all. On many desktops it is already there.
+   Ubuntu, Debian:  sudo apt install libwebkit2gtk-4.1-0
+   Fedora:          sudo dnf install webkit2gtk4.1
+   Other systems: look for the package that has libwebkit2gtk-4.1.so.0 in it. (4.0 and 6.0 are different libraries.)
+2. Close your DAW.
+3. Copy the folder SineGrand.vst3 to  ~/.vst3   (a hidden folder in your home folder). In a terminal, in this folder:
+     mkdir -p ~/.vst3 && rm -rf ~/.vst3/SineGrand.vst3 && cp -r SineGrand.vst3 ~/.vst3/
+4. Start the DAW, let it look for new plug-ins and add an instrument track with "Sine Grand".
+
+Not in the list? This shows what is missing on your system (nothing, if all is well):
+     ldd ~/.vst3/SineGrand.vst3/Contents/x86_64-linux/SineGrand.so | grep "not found"
+A line with GLIBC_ in it means that the system is too old: it needs glibc GLIBC_NEEDED or later (Ubuntu 22.04, Debian 12 and newer have it, and every current Fedora).
+A DAW installed as a Flatpak or Snap runs in a box of its own and may not see your system's WebKitGTK or the folder ~/.vst3.
+
+The window stays empty? With some NVIDIA drivers WebKitGTK shows nothing. Start the DAW from a terminal like this:
+     WEBKIT_DISABLE_DMABUF_RENDERER=1 name-of-your-daw
+The window needs X11, or XWayland on a Wayland desktop.
+
+To remove it, delete ~/.vst3/SineGrand.vst3. The window remembers its language and a few other choices in
+~/.config/SineGrand  (you can delete that too).
+
+VST is a registered trademark of Steinberg Media Technologies GmbH.
+
+{credit}"""
 files = (("LICENSE.txt", read(ROOT / "LICENSE") + "\n"), ("THIRD_PARTY.md", read(ROOT / "THIRD_PARTY.md") + "\n"), ("THIRD_PARTY_LICENCES.txt", licences))
 if MAC:                                                     # ditto keeps the signature and the right to run, which Python's zip does not
     folder = ROOT / "dist" / f"SineGrand-{version}-macos-test"
@@ -208,6 +243,25 @@ if MAC:                                                     # ditto keeps the si
     out = folder.with_name(folder.name + ".zip")
     out.unlink(missing_ok=True)
     subprocess.run(["ditto", "-c", "-k", "--keepParent", folder, out], check=True)
+    print(out, out.stat().st_size // 1024, "KB")
+    sys.exit()
+if LINUX:
+    folder = ROOT / "dist" / f"SineGrand-{version}-linux-x86_64-test"
+    shutil.rmtree(folder, ignore_errors=True)
+    shutil.copytree(BUILD / "out" / "SineGrand.vst3", folder / "SineGrand.vst3")
+    needs = subprocess.run(["objdump", "-T", folder / "SineGrand.vst3/Contents/x86_64-linux/SineGrand.so"], check=True, capture_output=True, text=True).stdout
+    glibc = max((tuple(map(int, v.split("."))) for v in re.findall(r"GLIBC_([\d.]+)", needs)))         # the newest C library that anything in it asks for
+    print("needs glibc", ".".join(map(str, glibc)))
+    assert glibc <= (2, 35) or "--try" in sys.argv, "built on a system that is too new: INSTALL.txt promises Ubuntu 22.04. --try packs it anyway, to test, never to pass on"
+    for name, text in (("INSTALL.txt", howto_linux.replace("GLIBC_NEEDED", ".".join(map(str, glibc)))),) + files:
+        (folder / name).write_text(text, encoding="utf-8")
+    out = folder.with_name(folder.name + ".tar.gz")
+    def nobody(f):                                          # not the name of whoever built it
+        f.uid = f.gid = 0
+        f.uname = f.gname = "root"
+        return f
+    with tarfile.open(out, "w:gz") as z:
+        z.add(folder, folder.name, filter=nobody)
     print(out, out.stat().st_size // 1024, "KB")
     sys.exit()
 out = ROOT / "dist" / f"SineGrand-{version}-windows-vst3.zip"
