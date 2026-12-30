@@ -39,7 +39,7 @@ The zip in `dist/` holds `SineGrand.component` and `SineGrand.vst3`, and `INSTAL
 The window is shown with WebKitGTK 4.1 inside an X11 window. On Ubuntu or Debian you need:
 
 ```
-sudo apt install clang cmake ninja-build pkg-config python3 git libwebkit2gtk-4.1-dev libx11-dev libxtst-dev
+sudo apt install clang cmake ninja-build pkg-config python3 git libwebkit2gtk-4.1-dev libx11-dev libx11-xcb-dev libxtst-dev libgl-dev libasound2-dev
 ```
 
 Get iPlug2 and the VST3 SDK as above, then:

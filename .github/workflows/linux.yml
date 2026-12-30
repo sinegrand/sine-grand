@@ -23,7 +23,7 @@ jobs:
       - name: Get the libraries
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q clang ninja-build pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev libx11-dev libxtst-dev
+          sudo apt-get install -y -q clang ninja-build pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev libx11-dev libx11-xcb-dev libxtst-dev libgl-dev libasound2-dev libgtkmm-3.0-dev
       - name: Get iPlug2 and the VST3 SDK
         run: |
           git init -q iPlug2 && cd iPlug2
