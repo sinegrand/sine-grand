@@ -30,7 +30,7 @@ jobs:
         run: |
           which ninja || brew install ninja
           cmake -S plugin -B build/plugin -G Ninja -DCMAKE_BUILD_TYPE=Release -DIPLUG2_DIR=$PWD/iPlug2 -DIPLUG2_UNIVERSAL=ON -DIPLUG_DEPLOY_PLUGINS=OFF
-          cmake --build build/plugin --target SineGrand-au SineGrand-vst3 host au vst3window render
+          cmake --build build/plugin --target SineGrand-au SineGrand-vst3 host au vst3window render -- -k 0
       - name: Build Steinberg's validator
         run: |
           cmake -S iPlug2/Dependencies/IPlug/VST3_SDK -B build/sdk -G Xcode -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF > sdk.log || { tail -40 sdk.log; exit 1; }
