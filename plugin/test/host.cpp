@@ -1,6 +1,6 @@
 // A small VST3 host, to test the plug-in without a DAW. Build the target "host", see ../README.md.
 //   host <SineGrand.vst3>                     checks the sound, the timing, the pedal and saved settings
-//   host <SineGrand.vst3> window <seconds>    opens the plug-in's window and plays a few chords into it (silent: nothing reaches the speakers)
+//   host <SineGrand.vst3> window <seconds>    opens the plug-in's window and plays a few chords into it (silent: nothing reaches the speakers). Only on Windows; on a Mac see au.mm
 #include "../engine.h"
 #include "../settings.h"
 
@@ -28,7 +28,9 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#ifdef _WIN32
 #include <windows.h>
+#endif
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -152,6 +154,7 @@ static void sound(VST3::Hosting::Module& module) {
   }
 }
 
+#ifdef _WIN32
 // ---- window
 struct Frame : IPlugFrame {
   HWND window; explicit Frame(HWND w) : window(w) {}
@@ -202,11 +205,18 @@ static void window(VST3::Hosting::Module& module, double seconds, int times) {
   }
   done = true; audio.join(); p.controller->setComponentHandler(nullptr);
 }
+#endif
 
 int main(int argc, char** argv) {
   if (argc < 2) return puts("usage: host <SineGrand.vst3> [window <seconds> [times] [unaware]]"), 1;
+#ifdef _WIN32
   const bool show = argc > 3 && std::string(argv[2]) == "window"; if (show && !(argc > 5)) SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
-  CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); static HostApplication app; PluginContextFactory::instance().setPluginContext(&app); std::string error; auto module = VST3::Hosting::Module::create(argv[1], error); if (!module) return printf("cannot load: %s\n", error.c_str()), 1;
-  if (show) window(*module, atof(argv[3]), argc > 4 ? atoi(argv[4]) : 1); else { sound(*module); printf("\nfailed: %d\n", failed); }
+  CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+#endif
+  static HostApplication app; PluginContextFactory::instance().setPluginContext(&app); std::string error; auto module = VST3::Hosting::Module::create(argv[1], error); if (!module) return printf("cannot load: %s\n", error.c_str()), 1;
+#ifdef _WIN32
+  if (show) window(*module, atof(argv[3]), argc > 4 ? atoi(argv[4]) : 1); else
+#endif
+  { sound(*module); printf("\nfailed: %d\n", failed); }
   module.reset(); return failed ? 1 : 0;
 }

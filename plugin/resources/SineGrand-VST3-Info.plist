@@ -7,7 +7,7 @@
 	<key>CFBundleExecutable</key>
 	<string>SineGrand</string>
 	<key>CFBundleGetInfoString</key>
-	<string>Sine Grand 0.1.0, MIT License</string>
+	<string>Sine Grand 1.1.0, MIT License</string>
 	<key>CFBundleIdentifier</key>
 	<string>org.SineGrand.vst3.SineGrand</string>
 	<key>CFBundleInfoDictionaryVersion</key>
@@ -17,14 +17,14 @@
 	<key>CFBundlePackageType</key>
 	<string>BNDL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.0</string>
+	<string>1.1.0</string>
 	<key>CFBundleSignature</key>
 	<string>SnGd</string>
 	<key>CFBundleVersion</key>
-	<string>0.1.0</string>
+	<string>1.1.0</string>
 	<key>CSResourcesFileMapped</key>
 	<true/>
 	<key>LSMinimumSystemVersion</key>
-	<string>10.13.0</string>
+	<string>13.0</string>
 </dict>
 </plist>

@@ -48,18 +48,36 @@ add_executable(render EXCLUDE_FROM_ALL test/render.cpp engine.cpp effects.cpp nu
 target_compile_features(render PRIVATE cxx_std_17)
 
 # A small plug-in host for the checks, see test/host.cpp
+set(sdk ${IPLUG2_DIR}/Dependencies/IPlug/VST3_SDK)
+set(vst ${sdk}/public.sdk/source/vst)
 if(WIN32)
-  set(sdk ${IPLUG2_DIR}/Dependencies/IPlug/VST3_SDK)
-  set(vst ${sdk}/public.sdk/source/vst)
-  add_executable(host EXCLUDE_FROM_ALL test/host.cpp engine.cpp effects.cpp numbers.cpp ${numbers}
-    ${vst}/hosting/eventlist.cpp ${vst}/hosting/hostclasses.cpp ${vst}/hosting/module.cpp ${vst}/hosting/module_win32.cpp ${vst}/hosting/parameterchanges.cpp
-    ${vst}/hosting/plugprovider.cpp ${vst}/hosting/pluginterfacesupport.cpp ${vst}/hosting/processdata.cpp ${vst}/hosting/connectionproxy.cpp
-    ${vst}/utility/stringconvert.cpp ${vst}/vstinitiids.cpp ${sdk}/public.sdk/source/common/memorystream.cpp ${sdk}/public.sdk/source/common/threadchecker_win32.cpp
-    ${sdk}/public.sdk/source/common/commonstringconvert.cpp ${sdk}/public.sdk/source/common/commoniids.cpp ${sdk}/pluginterfaces/base/coreiids.cpp
-    ${sdk}/pluginterfaces/base/funknown.cpp ${sdk}/pluginterfaces/base/ustring.cpp ${sdk}/base/source/fobject.cpp ${sdk}/base/source/fstring.cpp
-    ${sdk}/base/source/fdebug.cpp ${sdk}/base/source/updatehandler.cpp ${sdk}/base/source/baseiids.cpp ${sdk}/base/thread/source/flock.cpp)
-  target_compile_features(host PRIVATE cxx_std_17)
-  target_include_directories(host PRIVATE ${sdk})
-  target_compile_definitions(host PRIVATE RELEASE NOMINMAX _CRT_SECURE_NO_WARNINGS _SILENCE_ALL_CXX17_DEPRECATION_WARNINGS)
+  set(system ${vst}/hosting/module_win32.cpp ${sdk}/public.sdk/source/common/threadchecker_win32.cpp)
+elseif(APPLE)
+  set(system ${vst}/hosting/module_mac.mm ${sdk}/public.sdk/source/common/threadchecker_mac.mm)
+  set_source_files_properties(${vst}/hosting/module_mac.mm PROPERTIES COMPILE_OPTIONS -fobjc-arc)
+else()
+  set(system ${vst}/hosting/module_linux.cpp ${sdk}/public.sdk/source/common/threadchecker_linux.cpp)
+endif()
+add_executable(host EXCLUDE_FROM_ALL test/host.cpp engine.cpp effects.cpp numbers.cpp ${numbers} ${system}
+  ${vst}/hosting/eventlist.cpp ${vst}/hosting/hostclasses.cpp ${vst}/hosting/module.cpp ${vst}/hosting/parameterchanges.cpp
+  ${vst}/hosting/plugprovider.cpp ${vst}/hosting/pluginterfacesupport.cpp ${vst}/hosting/processdata.cpp ${vst}/hosting/connectionproxy.cpp
+  ${vst}/utility/stringconvert.cpp ${vst}/vstinitiids.cpp ${sdk}/public.sdk/source/common/memorystream.cpp
+  ${sdk}/public.sdk/source/common/commonstringconvert.cpp ${sdk}/public.sdk/source/common/commoniids.cpp ${sdk}/pluginterfaces/base/coreiids.cpp
+  ${sdk}/pluginterfaces/base/funknown.cpp ${sdk}/pluginterfaces/base/ustring.cpp ${sdk}/base/source/fobject.cpp ${sdk}/base/source/fstring.cpp
+  ${sdk}/base/source/fdebug.cpp ${sdk}/base/source/updatehandler.cpp ${sdk}/base/source/baseiids.cpp ${sdk}/base/thread/source/flock.cpp)
+target_compile_features(host PRIVATE cxx_std_17)
+target_include_directories(host PRIVATE ${sdk})
+target_compile_definitions(host PRIVATE RELEASE)
+if(WIN32)
+  target_compile_definitions(host PRIVATE NOMINMAX _CRT_SECURE_NO_WARNINGS _SILENCE_ALL_CXX17_DEPRECATION_WARNINGS)
   target_link_libraries(host PRIVATE ole32 shell32 user32 gdi32 uuid)
+elseif(APPLE)
+  target_link_libraries(host PRIVATE "-framework Cocoa")
+  # The Audio Unit and its window, see test/au.mm
+  add_executable(au EXCLUDE_FROM_ALL test/au.mm)
+  target_compile_features(au PRIVATE cxx_std_17)
+  target_compile_options(au PRIVATE -fobjc-arc)
+  target_link_libraries(au PRIVATE "-framework Cocoa" "-framework AudioToolbox" "-framework CoreAudio" "-framework WebKit" "-framework CoreAudioKit")
+else()
+  target_link_libraries(host PRIVATE ${CMAKE_DL_LIBS} pthread)
 endif()

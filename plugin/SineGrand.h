@@ -43,7 +43,7 @@ private:
   std::atomic<bool> mPedal {false}, mClicked {false};      // down for the engine; held with the mouse in the window
   int mFoot = -1;                                          // the last thing the real pedal said, 0 to 127. -1: nothing yet
   std::atomic<int> mVelocity {0};                          // of the last key, for the velocity curve
-  void* mParent = nullptr;                                 // the host's window, while ours is open
+  void *mParent = nullptr, *mShown = nullptr;              // the host's window and ours, while it is open
   bool mOpen = false, mFresh = false, mQuiet = false;
   float mScale = 1;
 };

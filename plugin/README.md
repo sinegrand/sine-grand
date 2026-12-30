@@ -2,7 +2,7 @@
 
 The same two pianos as a VST3 instrument for Windows, one file of about <!--plugin-->5.9 MB<!--/plugin-->. The engine is C++ (`engine.cpp`, `effects.cpp`, `numbers.cpp`, `kernel.h`), the window is the page in `../ui`, shown with Microsoft's WebView2, which Windows 11 and most Windows 10 computers already have. The shell is [iPlug2](https://github.com/iPlug2/iPlug2).
 
-macOS (VST3 and Audio Unit) is prepared in `CMakeLists.txt` and `resources/`, but has not been built or tested yet.
+There is a test build for macOS 13 or later (Audio Unit and VST3, Apple Silicon and Intel). GitHub builds and checks it, see [below](#macos). It is not signed, and not released.
 
 ## Build
 
@@ -16,6 +16,18 @@ cmake --build build/plugin --config Release --target SineGrand-vst3
 ```
 
 CMake also fetches Microsoft's WebView2 SDK and WIL. The result is `build/plugin/out/SineGrand.vst3`, a folder. Copy it to `C:\Program Files\Common Files\VST3`, or to `%LOCALAPPDATA%\Programs\Common\VST3` if you are not an administrator, and let the DAW look for new plug-ins.
+
+### macOS
+
+You need Xcode, CMake and Ninja. Get iPlug2 and the VST3 SDK as above, then:
+
+```
+cmake -S plugin -B build/plugin -G Ninja -DCMAKE_BUILD_TYPE=Release -DIPLUG2_DIR=<path to iPlug2> -DIPLUG2_UNIVERSAL=ON -DIPLUG_DEPLOY_PLUGINS=OFF
+cmake --build build/plugin --target SineGrand-au SineGrand-vst3 host au render
+python3 tools/package.py <path to iPlug2>
+```
+
+The zip in `dist/` holds `SineGrand.component` and `SineGrand.vst3`, and `INSTALL.txt` says where they go and how to open them although Apple has not checked them. `.github/workflows/mac.yml` does all this for every push to the branch `mac`, and then runs `tools/check_mac.sh` on an Apple Silicon and on an Intel Mac: Steinberg's `validator`, Apple's `auval`, the same `host` as on Windows, and `au` (`test/au.mm`), a small Audio Unit host that also opens the window.
 
 ## Settings
 

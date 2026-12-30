@@ -6,6 +6,9 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#ifdef OS_MAC
+#include <objc/message.h>
+#endif
 
 namespace sinegrand { extern const unsigned char* const kPage; extern const size_t kPageSize; }   // the window: everything in ui/, as one HTML page
 using namespace sinegrand;
@@ -129,14 +132,19 @@ bool SineGrand::OnMessage(int tag, int value, int, const void*) {
     if (mParent) SetFocus(static_cast<HWND>(mParent));
     return true;
   }
+#elif defined OS_MAC
+  if (tag == kMsgLetGo) {                                  // the same on a Mac: [[view window] makeFirstResponder:nil]
+    if (mShown) if (id window = reinterpret_cast<id (*)(id, SEL)>(objc_msgSend)(static_cast<id>(mShown), sel_registerName("window"))) reinterpret_cast<bool (*)(id, SEL, id)>(objc_msgSend)(window, sel_registerName("makeFirstResponder:"), nullptr);
+    return true;
+  }
 #endif
   return false;
 }
 
 void SineGrand::OnUIOpen() { Plugin::OnUIOpen(); mOpen = mFresh = true; }
-void SineGrand::CloseWindow() { mOpen = mClicked = false; mParent = nullptr; Plugin::CloseWindow(); }
+void SineGrand::CloseWindow() { mOpen = mClicked = false; mParent = mShown = nullptr; Plugin::CloseWindow(); }
 void* SineGrand::OpenWindow(void* parent) {
-  mParent = parent; void* view = Plugin::OpenWindow(parent);
+  mParent = parent; void* view = mShown = Plugin::OpenWindow(parent);
 #ifdef OS_WIN
   OnParentWindowResize(GetEditorWidth(), GetEditorHeight());
 #endif
