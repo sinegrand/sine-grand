@@ -29,6 +29,9 @@ public:
 #ifdef OS_WIN
   void OnParentWindowResize(int width, int height) override;
   void SetScreenScale(float scale) override;
+#elif defined OS_LINUX
+  void SendParameterValueFromDelegate(int index, double value, bool normalized) override;
+  void OnWebContentLoaded() override;
 #endif
 
 private:
@@ -47,4 +50,8 @@ private:
   void *mParent = nullptr, *mShown = nullptr;              // the host's window and ours, while it is open
   bool mOpen = false, mFresh = false, mQuiet = false;
   float mScale = 1;
+#ifdef OS_LINUX
+  void StartClock();
+  Steinberg::IPtr<IPlugVST3Timer> mClock;                  // only while the window is open
+#endif
 };

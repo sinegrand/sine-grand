@@ -1,6 +1,7 @@
 // A small VST3 host, to test the plug-in without a DAW. Build the target "host", see ../README.md.
 //   host <SineGrand.vst3>                     checks the sound, the timing, the pedal and saved settings
 //   host <SineGrand.vst3> window <seconds>    opens the plug-in's window and plays a few chords into it (silent: nothing reaches the speakers). Only on Windows; on a Mac see au.mm
+//   host <SineGrand.vst3> window <picture.png>    on Linux: opens the window as a DAW does, checks that it and the plug-in hear each other, clicks in it with the mouse, and saves a picture of it. It wants a screen to itself: xvfb-run -s "-screen 0 1400x900x24"
 #include "../engine.h"
 #include "../settings.h"
 
@@ -30,6 +31,15 @@
 #include <thread>
 #ifdef _WIN32
 #include <windows.h>
+#elif defined __linux__
+#include <webkit2/webkit2.h>                               // only for the types: nothing of GTK is linked, see Page
+#include <gtk/gtkx.h>
+#include <X11/Xutil.h>
+#include <X11/extensions/XTest.h>
+#include <clocale>
+#include <dlfcn.h>
+#include <poll.h>
+#include <set>
 #endif
 
 using namespace Steinberg;
@@ -155,15 +165,8 @@ static void sound(VST3::Hosting::Module& module) {
   }
 }
 
-#ifdef _WIN32
+#if defined _WIN32 || defined __linux__
 // ---- window
-struct Frame : IPlugFrame {
-  HWND window; explicit Frame(HWND w) : window(w) {}
-  tresult PLUGIN_API resizeView(IPlugView* view, ViewRect* r) override { printf("plug-in asks for %d x %d\n", r->getWidth(), r->getHeight()); fflush(stdout); RECT w {0, 0, r->getWidth(), r->getHeight()}; AdjustWindowRect(&w, WS_OVERLAPPEDWINDOW, FALSE); SetWindowPos(window, nullptr, 0, 0, w.right - w.left, w.bottom - w.top, SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOZORDER); view->onSize(r); return kResultTrue; }
-  tresult PLUGIN_API queryInterface(const TUID iid, void** obj) override { if (FUnknownPrivate::iidEqual(iid, IPlugFrame::iid) || FUnknownPrivate::iidEqual(iid, FUnknown::iid)) { *obj = this; return kResultOk; } *obj = nullptr; return kNoInterface; }
-  uint32 PLUGIN_API addRef() override { return 1; }
-  uint32 PLUGIN_API release() override { return 1; }
-};
 struct Handler : IComponentHandler {                       // a knob turned in the window: a DAW writes it down as automation and sends it back with the next block
   std::mutex lock; std::vector<std::pair<ParamID, double>> todo; int turns = 0; double last = 0;
   tresult PLUGIN_API beginEdit(ParamID id) override { turns = 0; printf("DAW: setting %d taken hold of\n", (int) id); fflush(stdout); return kResultOk; }
@@ -171,6 +174,15 @@ struct Handler : IComponentHandler {                       // a knob turned in t
   tresult PLUGIN_API endEdit(ParamID id) override { printf("DAW: setting %d let go after %d changes at %.2f\n", (int) id, turns, last); fflush(stdout); return kResultOk; }
   tresult PLUGIN_API restartComponent(int32) override { return kResultOk; }
   tresult PLUGIN_API queryInterface(const TUID iid, void** obj) override { if (FUnknownPrivate::iidEqual(iid, IComponentHandler::iid) || FUnknownPrivate::iidEqual(iid, FUnknown::iid)) { *obj = this; return kResultOk; } *obj = nullptr; return kNoInterface; }
+  uint32 PLUGIN_API addRef() override { return 1; }
+  uint32 PLUGIN_API release() override { return 1; }
+};
+#endif
+#ifdef _WIN32
+struct Frame : IPlugFrame {
+  HWND window; explicit Frame(HWND w) : window(w) {}
+  tresult PLUGIN_API resizeView(IPlugView* view, ViewRect* r) override { printf("plug-in asks for %d x %d\n", r->getWidth(), r->getHeight()); fflush(stdout); RECT w {0, 0, r->getWidth(), r->getHeight()}; AdjustWindowRect(&w, WS_OVERLAPPEDWINDOW, FALSE); SetWindowPos(window, nullptr, 0, 0, w.right - w.left, w.bottom - w.top, SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOZORDER); view->onSize(r); return kResultTrue; }
+  tresult PLUGIN_API queryInterface(const TUID iid, void** obj) override { if (FUnknownPrivate::iidEqual(iid, IPlugFrame::iid) || FUnknownPrivate::iidEqual(iid, FUnknown::iid)) { *obj = this; return kResultOk; } *obj = nullptr; return kNoInterface; }
   uint32 PLUGIN_API addRef() override { return 1; }
   uint32 PLUGIN_API release() override { return 1; }
 };
@@ -206,17 +218,125 @@ static void window(VST3::Hosting::Module& module, double seconds, int times) {
   }
   done = true; audio.join(); p.controller->setComponentHandler(nullptr);
 }
+#elif defined __linux__
+struct Loop : Linux::IRunLoop {                            // on Linux the plug-in has no clock of its own: the DAW calls it. It finds this loop at the frame of its window or at the application, that depends on the DAW
+  struct Clock { Linux::ITimerHandler* who; double every, next; }; std::vector<Clock> clocks; std::map<Linux::IEventHandler*, int> files;
+  static double now() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+  tresult PLUGIN_API registerTimer(Linux::ITimerHandler* h, Linux::TimerInterval ms) override { clocks.push_back({h, (double) ms, now() + ms}); return kResultOk; }
+  tresult PLUGIN_API unregisterTimer(Linux::ITimerHandler* h) override { const size_t n = clocks.size(); clocks.erase(std::remove_if(clocks.begin(), clocks.end(), [&](const Clock& c) { return c.who == h; }), clocks.end()); return clocks.size() < n ? kResultOk : kInvalidArgument; }
+  tresult PLUGIN_API registerEventHandler(Linux::IEventHandler* h, Linux::FileDescriptor f) override { files[h] = f; return kResultOk; }
+  tresult PLUGIN_API unregisterEventHandler(Linux::IEventHandler* h) override { return files.erase(h) ? kResultOk : kInvalidArgument; }
+  void turn() {
+    for (auto [h, f] : std::map(files)) { pollfd p {f, POLLIN, 0}; if (files.count(h) && poll(&p, 1, 0) > 0) h->onFDIsSet(f); }
+    for (size_t i = 0; i < clocks.size(); i++) if (clocks[i].next <= now()) { clocks[i].next = now() + clocks[i].every; clocks[i].who->onTimer(); }
+  }
+  tresult PLUGIN_API queryInterface(const TUID iid, void** obj) override { if (FUnknownPrivate::iidEqual(iid, Linux::IRunLoop::iid) || FUnknownPrivate::iidEqual(iid, FUnknown::iid)) { *obj = this; return kResultOk; } *obj = nullptr; return kNoInterface; }
+  uint32 PLUGIN_API addRef() override { return 1; }
+  uint32 PLUGIN_API release() override { return 1; }
+};
+struct App : HostApplication { Loop* loop = nullptr; tresult PLUGIN_API queryInterface(const TUID iid, void** obj) override { return loop && FUnknownPrivate::iidEqual(iid, Linux::IRunLoop::iid) ? loop->queryInterface(iid, obj) : HostApplication::queryInterface(iid, obj); } };
+struct Frame : IPlugFrame {
+  Loop* loop = nullptr; Display* screen; ::Window window; Frame(Display* s, ::Window w) : screen(s), window(w) {}
+  tresult PLUGIN_API resizeView(IPlugView* view, ViewRect* r) override { printf("plug-in asks for %d x %d\n", r->getWidth(), r->getHeight()); XResizeWindow(screen, window, r->getWidth(), r->getHeight()); XSync(screen, 0); view->onSize(r); return kResultTrue; }
+  tresult PLUGIN_API queryInterface(const TUID iid, void** obj) override { if (loop && FUnknownPrivate::iidEqual(iid, Linux::IRunLoop::iid)) return loop->queryInterface(iid, obj); if (FUnknownPrivate::iidEqual(iid, IPlugFrame::iid) || FUnknownPrivate::iidEqual(iid, FUnknown::iid)) { *obj = this; return kResultOk; } *obj = nullptr; return kNoInterface; }
+  uint32 PLUGIN_API addRef() override { return 1; }
+  uint32 PLUGIN_API release() override { return 1; }
+};
+struct Track { Plug plug; Handler handler; explicit Track(VST3::Hosting::Module& m) : plug(m) { plug.controller->setComponentHandler(&handler); plug.start(48000, 480); } ~Track() { plug.stop(); plug.controller->setComponentHandler(nullptr); } };
+static Loop loop; static std::vector<Track*> tracks;
+static void wait(double s) {                               // the DAW goes on: one block of sound and one look at the clocks every 10 ms. Nothing else moves the window, as in a DAW that does not use GTK
+  for (const double end = Loop::now() + s * 1000; Loop::now() < end;) {
+    for (Track* t : tracks) { auto& p = t->plug; { std::lock_guard<std::mutex> l(t->handler.lock); for (auto& [id, v] : t->handler.todo) { int32 i; if (auto* q = p.changes.addParameterData(id, i)) q->addPoint(0, v, i); } t->handler.todo.clear(); } p.run(480); if (p.left.size() > 480000) { p.left.clear(); p.right.clear(); } }
+    for (const double next = Loop::now() + 9; Loop::now() < next;) { loop.turn(); std::this_thread::sleep_for(std::chrono::milliseconds(2)); }
+  }
+}
+static double lately(const Plug& p, double s) { double m = 0; for (size_t i = p.left.size() - std::min(p.left.size(), (size_t) (s * 48000)); i < p.left.size(); i++) m = std::max({m, (double) std::abs(p.left[i]), (double) std::abs(p.right[i])}); return m; }
+
+struct Page {                                              // looks into the plug-in's window from outside. The plug-in has brought GTK and WebKit into this program, so they are only borrowed: a DAW does not have them either
+  void* lib = dlopen("libwebkit2gtk-4.1.so.0", RTLD_LAZY | RTLD_NOLOAD); WebKitWebView* view = nullptr;
+  ~Page() { if (lib) dlclose(lib); }
+#define BORROW(f) reinterpret_cast<decltype(&f)>(dlsym(lib, #f))
+  bool find(::Window inside) { if (!lib) return false; GList* all = BORROW(gtk_window_list_toplevels)(); for (GList* g = all; g; g = g->next) if (!strcmp(BORROW(g_type_name_from_instance)((GTypeInstance*) g->data), "GtkPlug") && BORROW(gtk_plug_get_id)((GtkPlug*) g->data) == inside) view = (WebKitWebView*) BORROW(gtk_bin_get_child)((GtkBin*) g->data); BORROW(g_list_free)(all); return view; }
+  std::string ask(const std::string& what) {
+    static bool done; static std::string got; done = false; static void* from; from = lib;
+    BORROW(webkit_web_view_evaluate_javascript)(view, ("String(" + what + ")").c_str(), -1, nullptr, nullptr, nullptr, [](GObject* o, GAsyncResult* r, gpointer) { void* lib = from; GError* e = nullptr; JSCValue* v = BORROW(webkit_web_view_evaluate_javascript_finish)((WebKitWebView*) o, r, &e); if (v) { char* t = BORROW(jsc_value_to_string)(v); got = t; BORROW(g_free)(t); BORROW(g_object_unref)(v); } else { got = std::string("error: ") + e->message; BORROW(g_error_free)(e); } done = true; }, nullptr);
+    for (int i = 0; i < 500 && !done; i++) wait(.01); return done ? got : "no answer";
+  }
+  int save(const char* file, XImage* m) {                  // returns how many colours are in the picture
+    std::vector<guchar> rgb; std::set<unsigned long> colours; for (int y = 0; y < m->height; y++) for (int x = 0; x < m->width; x++) { const unsigned long c = XGetPixel(m, x, y); colours.insert(c); for (int s : {16, 8, 0}) rgb.push_back((guchar) (c >> s)); }
+    GdkPixbuf* p = BORROW(gdk_pixbuf_new_from_data)(rgb.data(), GDK_COLORSPACE_RGB, FALSE, 8, m->width, m->height, 3 * m->width, nullptr, nullptr); BORROW(gdk_pixbuf_save)(p, file, "png", nullptr, nullptr); BORROW(g_object_unref)(p); return (int) colours.size();
+  }
+};
+
+struct Editor {                                            // one open window
+  Display* screen; ::Window window; Frame frame; IPtr<IPlugView> view; Page page; bool open = false; double enlarged = 1;                   // enlarged: with GDK_SCALE=2 one step of the page is two pixels
+  Editor(Display* s, Plug& p, Loop* atFrame) : screen(s), window(XCreateSimpleWindow(s, DefaultRootWindow(s), 40, 40, 400, 300, 0, 0, 0x808080)), frame(s, window), view(owned(p.controller->createView(ViewType::kEditor))) {
+    frame.loop = atFrame; view->setFrame(&frame); ViewRect r; view->getSize(&r); XResizeWindow(screen, window, r.getWidth(), r.getHeight()); XMapRaised(screen, window); XSync(screen, 0); XSetInputFocus(screen, window, RevertToParent, CurrentTime); XSync(screen, 0);
+    open = view->isPlatformTypeSupported(kPlatformTypeX11EmbedWindowID) == kResultTrue && view->attached((void*) window, kPlatformTypeX11EmbedWindowID) == kResultTrue; if (open) view->onSize(&r);
+    ::Window root, parent, *in = nullptr; unsigned n = 0; XQueryTree(screen, window, &root, &parent, &in, &n); for (unsigned i = 0; i < n && !page.view; i++) page.find(in[i]); if (in) XFree(in);
+  }
+  void close(bool frameFirst, bool windowFirst = false) {  // DAWs do this in every order
+    page.view = nullptr; if (windowFirst) { XDestroyWindow(screen, window); XSync(screen, 0); }
+    if (frameFirst) view->setFrame(nullptr); view->removed(); if (!frameFirst) view->setFrame(nullptr); view = nullptr; if (!windowFirst) { XDestroyWindow(screen, window); XSync(screen, 0); } wait(.3);
+  }
+  void mouse(double x, double y) { int a, b; ::Window child; XTranslateCoordinates(screen, window, DefaultRootWindow(screen), (int) (x * enlarged), (int) (y * enlarged), &a, &b, &child); XTestFakeMotionEvent(screen, -1, a, b, 0); XSync(screen, 0); wait(.03); }
+  void button(bool down) { XTestFakeButtonEvent(screen, 1, down, 0); XSync(screen, 0); }
+  bool ready() { std::string r; for (int i = 0; i < 80 && r != "true"; i++) { wait(.25); r = page.ask("document.readyState==='complete' && typeof piano==='object' && !!document.querySelector('#dials .dial')"); }
+    for (int i = 0; i < 60 && r == "true" && atof(page.ask("(requestAnimationFrame(()=>{const t=performance.now();requestAnimationFrame(()=>globalThis.pace=performance.now()-t)}), globalThis.pace||999)").c_str()) > 80; i++) wait(.25);   // without a graphics card the first pictures take seconds: wait until they come quickly
+    enlarged = atof(page.ask("devicePixelRatio").c_str()); return r == "true"; }
+};
+static std::string text(const char* form, double a = 0, double b = 0) { char t[200]; snprintf(t, sizeof t, form, a, b); return t; }
+
+static void window(VST3::Hosting::Module& module, App& app, const char* picture) {
+  Display* screen = XOpenDisplay(nullptr); if (!screen) return check(false, "there is a screen (DISPLAY)");
+  auto first = std::make_unique<Track>(module); tracks = {first.get()}; Plug& p = first->plug;
+  for (int time = 0; time < 2; time++) {                   // a DAW that has its loop only at the frame of the window
+    Editor e(screen, p, &loop); check(e.open, time ? "the window opens a second time" : "the window opens"); if (!e.open) return;
+    check(e.page.view, "the page is in it"); if (!e.page.view) return; const bool ready = e.ready(); auto ask = [&](const char* what) { return e.page.ask(what); };
+    const std::string size = ready ? ask("innerWidth+' x '+innerHeight") : "not loaded"; check(size == "1200 x 680", "the page is ready (" + size + ")"); if (!ready) return;
+    printf("      %s\n      WebGL2: %s, screen enlarged %s times\n", ask("navigator.userAgent").c_str(), ask("!!document.createElement('canvas').getContext('webgl2')").c_str(), ask("devicePixelRatio").c_str());
+    ask("(globalThis.wrong=[], addEventListener('error',e=>wrong.push(e.message)), addEventListener('unhandledrejection',e=>wrong.push(e.reason)), ['SAMFD','SPVFD'].forEach(n=>{const f=globalThis[n];globalThis[n]=(...a)=>{try{f(...a)}catch(e){wrong.push(n+' '+a[0]+': '+e.message+' '+e.stack)}}}))");   // what the plug-in says to the page comes from outside, so the browser would only write "Script error"
+    p.set(sg::kVolume, .35); wait(.6); std::string shown = ask("document.getElementById('vol').value"); check(std::abs(atof(shown.c_str()) - 35) < 1, "a setting changed in the DAW moves the knob in the window (" + shown + ")");
+    double x = 0, y = 0; sscanf(ask("(r=>r.x+r.width/2+' '+(r.y+r.height/2))(document.getElementById('vol').closest('.dial').querySelector('svg').getBoundingClientRect())").c_str(), "%lf %lf", &x, &y);
+    first->handler.turns = 0; e.mouse(x, y); e.button(true); for (int i = 1; i < 12; i++) e.mouse(x, y - 4 * i); e.button(false); wait(.6); shown = ask("document.getElementById('vol').value");
+    check(first->handler.turns > 5 && p.controller->getParamNormalized(sg::kVolume) > .45 && std::abs(atof(shown.c_str()) - 100 * p.controller->getParamNormalized(sg::kVolume)) < 1, text("a knob turned with the mouse reaches the DAW (%.0f changes, now %.0f)", first->handler.turns, 100 * p.controller->getParamNormalized(sg::kVolume)));
+    for (int k : {48, 55, 64, 71}) p.note(k, 95); wait(.6); const std::string lit = ask("document.querySelectorAll('#keys .d').length+' keys, '+(piano.stat?piano.stat.v:0)+' notes'"); check(lit == "4 keys, 4 notes", "the window shows what is played (" + lit + ")");
+    XWindowAttributes now; XGetWindowAttributes(screen, e.window, &now); const double width = now.width / e.enlarged, height = now.height / e.enlarged;
+    if (!time) { XImage* m = XGetImage(screen, DefaultRootWindow(screen), 40, 40, now.width, now.height, AllPlanes, ZPixmap); const int colours = m ? e.page.save(picture, m) : 0; if (m) XDestroyImage(m); check(colours > 500, text("it is really on the screen (a picture with %.0f colours)", colours)); }
+    for (int k : {48, 55, 64, 71}) p.note(k, 0); wait(1.5); const double before = lately(p, .1); e.mouse(width * .455, height * .85); e.button(true); wait(.5); const double held = lately(p, .3); const std::string one = ask("document.querySelectorAll('#keys .d').length"); e.button(false); wait(1.5); const double after = lately(p, .1);
+    check(held > .01 && held > 3 * before && after < held / 3 && one == "1", text("a key clicked with the mouse sounds (%.0f dB), letting go stops it (", db(held)) + text("%.0f dB)", db(after)));
+    ::Window has; int how; XGetInputFocus(screen, &has, &how); check(has == e.window, "after the clicks the DAW still has the keyboard");
+    if (time) { ViewRect r(0, 0, (int32) (1000 * e.enlarged), (int32) (600 * e.enlarged)); XResizeWindow(screen, e.window, r.right, r.bottom); XSync(screen, 0); e.view->checkSizeConstraint(&r); e.view->onSize(&r); wait(.6); shown = ask("innerWidth+' x '+innerHeight"); check(shown == "1000 x 600", "the page follows when the DAW makes the window smaller (" + shown + ")"); }
+    const std::string wrong = ask("wrong.join(' | ')"); check(wrong.empty(), "no errors in the page " + wrong);
+    e.close(time == 0); check(loop.clocks.empty() && loop.files.empty(), "closed, and nothing of it is left in the loop of the DAW");
+  }
+  p.note(60, 90); wait(.3); check(lately(p, .2) > .01, "it still plays after the window has been closed");
+  {                                                        // a DAW that has its loop at the application, two tracks with both windows open, and a computer that writes 0,5 instead of 0.5
+    app.loop = &loop; auto second = std::make_unique<Track>(module), third = std::make_unique<Track>(module); tracks = {second.get(), third.get()}; const char* was = setlocale(LC_NUMERIC, "de_DE.UTF-8"); if (!was) puts("      this computer has no German numbers (locale-gen de_DE.UTF-8), so that is not checked");
+    Editor a(screen, second->plug, nullptr), b(screen, third->plug, nullptr); const bool ready = a.open && b.open && a.page.view && b.page.view && a.ready() && b.ready(); check(ready, "two windows at the same time, the loop at the application"); if (!ready) return;
+    second->plug.set(sg::kVolume, .355); third->plug.set(sg::kVolume, .815); wait(.6); const std::string one = a.page.ask("document.getElementById('vol').value"), two = b.page.ask("document.getElementById('vol').value"); check(std::abs(std::stoi(one) - 35.5) < 1 && std::abs(std::stoi(two) - 81.5) < 1, std::string("each shows its own setting") + (was ? ", also when numbers have a decimal comma (" : " (") + one + ", " + two + ")");
+    a.close(true, true); b.close(false); setlocale(LC_NUMERIC, "C"); tracks.clear(); second.reset(); third.reset(); check(loop.clocks.empty(), "both tracks deleted, nothing is left in the loop of the DAW"); app.loop = nullptr;
+  }
+  tracks.clear(); first.reset(); XCloseDisplay(screen);
+}
 #endif
 
 int main(int argc, char** argv) {
-  if (argc < 2) return puts("usage: host <SineGrand.vst3> [window <seconds> [times] [unaware]]"), 1;
+  if (argc < 2) return puts("usage: host <SineGrand.vst3> [window <seconds> [times] [unaware]], on Linux [window <picture.png>]"), 1;
 #ifdef _WIN32
   const bool show = argc > 3 && std::string(argv[2]) == "window"; if (show && !(argc > 5)) SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 #endif
-  static HostApplication app; PluginContextFactory::instance().setPluginContext(&app); std::string error; auto module = VST3::Hosting::Module::create(argv[1], error); if (!module) return printf("cannot load: %s\n", error.c_str()), 1;
+#ifdef __linux__
+  static App app; const bool show = argc > 3 && std::string(argv[2]) == "window";
+#else
+  static HostApplication app;
+#endif
+  PluginContextFactory::instance().setPluginContext(&app); std::string error; auto module = VST3::Hosting::Module::create(argv[1], error); if (!module) return printf("cannot load: %s\n", error.c_str()), 1;
 #ifdef _WIN32
   if (show) window(*module, atof(argv[3]), argc > 4 ? atoi(argv[4]) : 1); else
+#elif defined __linux__
+  if (show) { window(*module, app, argv[3]); PluginContextFactory::instance().setPluginContext(nullptr); module.reset(); std::this_thread::sleep_for(std::chrono::seconds(1)); puts("pass  taken out of the program again"); printf("\nfailed: %d\n", failed); } else
 #endif
   { sound(*module); printf("\nfailed: %d\n", failed); }
   module.reset(); return failed ? 1 : 0;

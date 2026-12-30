@@ -49,6 +49,13 @@ if(WIN32)
   set_source_files_properties(${IPLUG_DIR}/Extras/WebView/IPlugWebView_win.cpp PROPERTIES COMPILE_DEFINITIONS WebViewCachePath=SineGrandWindowFolder)
 endif()
 
+# On Linux plug-ins often share one process with the DAW and its libraries: show only the three names that a DAW asks for, so that nothing of ours is mixed up with theirs.
+# nodelete: GTK and WebKit cannot be taken out of a running program, so the plug-in stays in memory until the DAW ends
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  file(WRITE ${made}/names.map "{ global: GetPluginFactory; ModuleEntry; ModuleExit; local: *; };\n")
+  target_link_options(${PROJECT_NAME}-vst3 PRIVATE -Wl,--version-script=${made}/names.map -Wl,-z,nodelete -Wl,--as-needed -s)
+endif()
+
 # Offline checks of the engine alone, see test/render.cpp
 add_executable(render EXCLUDE_FROM_ALL test/render.cpp engine.cpp effects.cpp numbers.cpp ${numbers})
 target_compile_features(render PRIVATE cxx_std_17)
@@ -91,5 +98,7 @@ elseif(APPLE)
     target_link_libraries(${check} PRIVATE "-framework Cocoa" "-framework AudioToolbox" "-framework CoreAudio" "-framework WebKit" "-framework CoreAudioKit")
   endforeach()
 else()
-  target_link_libraries(host PRIVATE ${CMAKE_DL_LIBS} pthread)
+  find_package(X11 REQUIRED COMPONENTS Xtst)
+  target_include_directories(host PRIVATE ${WEBKITGTK_INCLUDE_DIRS})
+  target_link_libraries(host PRIVATE X11::X11 X11::Xtst ${CMAKE_DL_LIBS} pthread)
 endif()

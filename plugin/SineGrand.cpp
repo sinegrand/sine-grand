@@ -9,6 +9,11 @@
 #ifdef OS_MAC
 #include <objc/message.h>
 #endif
+#ifdef OS_LINUX
+#include <gdk/gdk.h>
+#include <locale.h>
+extern "C" void IPlugLinuxWebViewPump();                    // lets GTK do its work, in iPlug2's IPlugWebView_linux.cpp
+#endif
 
 namespace sinegrand { extern const unsigned char* const kPage; extern const size_t kPageSize; }   // the window: everything in ui/, as one HTML page
 using namespace sinegrand;
@@ -146,11 +151,27 @@ bool SineGrand::OnMessage(int tag, int value, int, const void*) {
 }
 
 void SineGrand::OnUIOpen() { Plugin::OnUIOpen(); mOpen = mFresh = true; }
-void SineGrand::CloseWindow() { mOpen = mClicked = false; mParent = mShown = nullptr; Plugin::CloseWindow(); }
+void SineGrand::CloseWindow() {
+#ifdef OS_LINUX
+  // The DAW destroys the window around ours right after this, or has already done it. Whatever GDK still has to say to the screen about ours must be said now, and must not matter: GDK ends the whole program for a window that is gone
+  const bool shown = mShown; mOpen = mClicked = false; mParent = mShown = nullptr;
+  if (mClock) mClock->Stop();
+  if (shown) gdk_error_trap_push();
+  Plugin::CloseWindow();
+  if (shown) { if (GdkDisplay* screen = gdk_display_get_default()) gdk_display_sync(screen); gdk_error_trap_pop_ignored(); }
+#else
+  mOpen = mClicked = false; mParent = mShown = nullptr; Plugin::CloseWindow();
+#endif
+}
 void* SineGrand::OpenWindow(void* parent) {
+#ifdef OS_LINUX
+  StartClock();
+#endif
   mParent = parent; void* view = mShown = Plugin::OpenWindow(parent);
 #ifdef OS_WIN
   OnParentWindowResize(GetEditorWidth(), GetEditorHeight());
+#elif defined OS_LINUX
+  if (!view && mClock) mClock->Stop();
 #endif
   return view;
 }
@@ -180,5 +201,25 @@ void SineGrand::SetScreenScale(float scale) {
   if (!(scale > .5f && scale < 8) || scale == mScale) return;
   const int width = (int) std::lround(GetEditorWidth() / mScale * scale), height = (int) std::lround(GetEditorHeight() / mScale * scale); mScale = scale;
   if (mParent) EditorResizeFromUI(width, height, true); else SetEditorSize(width, height);
+}
+#endif
+
+#ifdef OS_LINUX
+// A plug-in on Linux has no clock of its own, the DAW has to call it (VST3 names this IRunLoop). iPlug2 asks for it only at the application, but the frame of the window
+// is the first place the VST3 SDK names. Without this the window stays empty in a DAW that has it only there.
+void SineGrand::StartClock() {
+  using namespace Steinberg; struct View : CPluginView { static auto frame() { return &View::plugFrame; } };
+  if (FUnknownPtr<Linux::IRunLoop>(getHostContext()) || !GetView()) return;
+  if (!mClock) mClock = owned(new IPlugVST3Timer([this] { OnIdle(); IPlugLinuxWebViewPump(); }));
+  mClock->Start(GetView()->*View::frame());
+}
+// iPlug2 writes numbers for the page the way the DAW's language does. In "0,5" the page would see two numbers, and the list of settings would stop the DAW.
+struct Points { locale_t plain = newlocale(LC_NUMERIC_MASK, "C", nullptr), was = uselocale(plain); ~Points() { uselocale(was); freelocale(plain); } };
+void SineGrand::SendParameterValueFromDelegate(int index, double value, bool normalized) { Points here; Plugin::SendParameterValueFromDelegate(index, value, normalized); }
+void SineGrand::OnWebContentLoaded() {
+  Points here; Plugin::OnWebContentLoaded();
+  // On a screen that GTK enlarges twice, 1200 real pixels are only 600 for the page: ask the DAW for more, once
+  const auto screen = gdk_display_get_monitor(gdk_display_get_default(), 0); const float scale = screen ? gdk_monitor_get_scale_factor(screen) : 1;
+  if (scale != mScale) { const float more = scale / mScale; mScale = scale; SetSizeConstraints((int) (PLUG_MIN_WIDTH * scale), (int) (PLUG_MAX_WIDTH * scale), (int) (PLUG_MIN_HEIGHT * scale), (int) (PLUG_MAX_HEIGHT * scale)); EditorResizeFromUI((int) (GetEditorWidth() * more), (int) (GetEditorHeight() * more), true); }
 }
 #endif
