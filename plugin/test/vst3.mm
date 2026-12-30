@@ -3,7 +3,9 @@
 #define main soundMain                                     // the host itself, with everything it can do but start
 #include "host.cpp"
 #undef main
+#define ColorSpec QuickdrawColorSpec                       // the VST3 SDK has a ColorSpec too, and the headers of macOS would not know which one is meant
 #include "mac.h"
+#undef ColorSpec
 
 struct Listener : IComponentHandler {                      // a knob turned in the window: a DAW writes it down as automation and sends it back with the next block
   std::vector<std::pair<ParamID, double>> todo;
