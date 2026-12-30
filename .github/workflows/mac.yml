@@ -40,7 +40,8 @@ jobs:
       - name: Pack
         run: |
           python3 tools/package.py iPlug2
-          mkdir -p checks && cp build/plugin/{host,au,render} $(find build/sdk/bin -name validator -type f | head -1) checks/ && lipo -archs checks/*
+          mkdir -p checks && cp build/plugin/{host,au,render} $(find build/sdk/bin -name validator -type f | head -1) checks/
+          for f in checks/*; do echo "$f: $(lipo -archs $f)"; done
           tar -cf checks.tar checks
       - uses: actions/upload-artifact@v7
         with: { name: SineGrand-macos-test, path: dist/*.zip, if-no-files-found: error }
