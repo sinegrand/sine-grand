@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="{{code}}">
+<head>
+<meta charset="utf-8">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0b0e">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sine Grand">
+<meta property="og:url" content="{{address}}">
+<meta property="og:image" content="{{home}}img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{{pianoLabel}}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="alternate" hreflang="en" href="index.html">
+<link rel="alternate" hreflang="zh-Hant" href="zh.html">
+<link rel="icon" href="img/icon.svg">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#note">{{skip}}</a>
+
+<header class="bar" id="bar">
+  <a class="name" href="#top" aria-label="Sine Grand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><path d="M3 38V3M8.7 38V3.6M14.4 38V6.5M20 38V13M25.7 38V21M31.4 38V27M37 38V30"/></svg><svg class="word" {{wordbox}} aria-hidden="true"><path d="{{wordpath}}"/></svg></a>
+  <nav aria-label="{{menu}}">
+    <a href="#note">{{navNote}}</a>
+    <a href="#sounds">{{navSounds}}</a>
+    <a href="#load">{{navLoad}}</a>
+    <a href="#ways">{{navWays}}</a>
+    <a href="#from">{{navFrom}}</a>
+  </nav>
+  <a class="lang" href="{{otherFile}}" lang="{{otherCode}}" hreflang="{{otherCode}}">{{otherName}}</a>
+  <a class="btn" href="#get">{{get}}</a>
+</header>
+
+<main id="top">
+  <section class="piano" aria-label="{{pianoLabel}}">
+    <iframe id="piano" src="play.html?lang={{lang}}" title="{{pianoLabel}}" allow="midi *; autoplay *"></iframe>
+  </section>
+
+  <section class="ivory note" id="note">
+    <div class="grid">
+      <h1 class="rise">{{h1}}</h1>
+      <p class="lead rise">{{lead}}</p>
+    </div>
+    <div class="grid facts traits">
+      <p class="rise">{{trait1}}</p>
+      <p class="rise">{{trait2}}</p>
+      <p class="rise">{{trait3}}</p>
+    </div>
+    <canvas id="wave" role="img" aria-label="{{waveLabel}}"></canvas>
+    <div class="grid build">
+      <p class="build-title rise">{{build}}</p>
+      <p class="count rise" aria-live="off"><b id="n">29</b> <span id="unit">{{sines}}</span></p>
+      <div class="player rise">
+        <button id="hear" class="btn round" aria-label="{{hear}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg></button>
+        <input id="amount" type="range" min="0" max="300" value="100" step="1" aria-label="{{build}}">
+      </div>
+      <ol class="parts rise">
+        <li><b>{{part1}}</b> {{part1text}}</li>
+        <li><b>{{part2}}</b> {{part2text}}</li>
+        <li><b>{{part3}}</b> {{part3text}}</li>
+      </ol>
+      <p class="lead glow rise">{{glow}}</p>
+    </div>
+  </section>
+
+  <section class="ebony sounds" id="sounds">
+    <div class="grid">
+      <h2 class="rise">{{soundsTitle}}</h2>
+      <p class="text rise">{{soundsText}}</p>
+    </div>
+    <div class="grid styles">{{styles}}</div>
+    <div class="grid watch">
+      <div class="screen rise"><a id="video" href="https://www.youtube.com/watch?v={{video}}" data-id="{{video}}" target="_blank" rel="noopener" aria-label="{{videoPlay}}"><img src="img/video.webp" width="1280" height="720" alt="" loading="lazy"><span class="btn round"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg></span></a></div>
+      <div class="about rise"><h3>{{videoTitle}}</h3><p>{{videoText}}</p></div>
+    </div>
+    <figure class="rise"><img src="img/settings.{{lang}}.webp" width="2880" height="964" alt="{{settingsAlt}}" loading="lazy"></figure>
+    <div class="grid facts">
+      <p class="rise">{{fact2}}</p>
+      <p class="rise">{{fact1}}</p>
+      <p class="rise">{{fact3}}</p>
+    </div>
+  </section>
+
+  <section class="ivory load" id="load">
+    <div class="grid">
+      <h2 class="rise">{{loadTitle}}</h2>
+      <p class="text rise">{{loadText}}</p>
+    </div>
+    <ul class="bars">{{bars}}</ul>
+    <p class="text limits rise">{{loadNote}}</p>
+  </section>
+
+  <section class="ivory ways" id="ways">
+    <div class="grid">
+      <h2 class="rise">{{waysTitle}}</h2>
+      <p class="text rise">{{waysText}}</p>
+    </div>
+    <table class="rise">
+      <thead><tr><td></td><th scope="col">{{way1}}</th><th scope="col">{{way2}}</th><th scope="col" class="us">Sine Grand</th></tr></thead>
+      <tbody>{{rows}}</tbody>
+    </table>
+    <p class="text limits rise">{{limits}}</p>
+  </section>
+
+  <section class="felt get" id="get">
+    <div class="grid">
+      <div class="offer">
+        <h2 class="rise">{{getTitle}}</h2>
+        <p class="lead rise">{{getText}}</p>
+        <p class="rise"><a class="btn big" id="buy" href="{{shop}}"{{preview}}>{{download}}</a></p>
+      </div>
+      <div class="gets">
+        <div class="rise vst"><div><h3>{{plug}}</h3><p>{{plugText}}</p></div><img src="img/vst-compatible-negative.svg" width="116" height="108" alt="VST Compatible. VST is a registered trademark of Steinberg Media Technologies GmbH."></div>
+        <div class="rise"><h3>{{web}}</h3><p>{{webText}}</p></div>
+        <div class="rise"><h3>{{early}}</h3><p>{{earlyText}}</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ebony from" id="from">
+    <img class="strings" src="img/strings.webp" width="1920" height="1200" alt="{{stringsAlt}}" loading="lazy">
+    <div class="credit">
+      <h2 class="rise">{{fromTitle}}</h2>
+      <p class="text rise">{{fromText3}}</p>
+      <p class="text rise">{{fromText}}</p>
+      <p class="text rise">{{fromText2}}</p>
+      <p class="text rise">{{openText}}</p>
+    </div>
+  </section>
+</main>
+
+<footer class="ebony">
+  <svg class="giant" {{wordbox}} role="img" aria-label="Sine Grand"><path d="{{wordpath}}"/></svg>
+  <p>{{legal}}</p>
+</footer>
+{{dialog}}
+<script id="data" type="application/json">{{note}}</script>
+<script>const WORDS = {{jswords}};</script>
+<script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sine Grand</title>
+<meta name="description" content="Two 88-key grand pianos with no recordings inside. Every note is calculated live from hundreds of decaying sine waves.">
+<!-- Sound: measured from "Salamander Grand Piano V3" by Alexander Holm, https://archive.org/details/SalamanderGrandPianoV3, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/, and from "bitKlavier Grand Sample Library", Piano Bar and Stage Lid ORTF Mic Images, by Matthew Wang, Andrés Villalta, Jeffrey Gordon, Katie Chou, Christien Ayers and Daniel Trueman, Princeton University, https://doi.org/10.34770/r75s-9j74 and https://doi.org/10.34770/csaa-6a71, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. Changes: analysed into numbers, tuned, matched in loudness. No recordings included. -->
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><radialGradient id="cap" cx=".36" cy=".26" r=".95"><stop offset="0" stop-color="#6b6d78"/><stop offset=".35" stop-color="#33343b"/><stop offset="1" stop-color="#101115"/></radialGradient>
+  <linearGradient id="brass"><stop offset="0" stop-color="#8a6429"/><stop offset=".12" stop-color="#d9b36c"/><stop offset=".4" stop-color="#f3dba6"/><stop offset=".75" stop-color="#d2a961"/><stop offset="1" stop-color="#7a5623"/></linearGradient><linearGradient id="lip"><stop offset="0" stop-color="#4d3513"/><stop offset=".4" stop-color="#b48843"/><stop offset="1" stop-color="#4d3513"/></linearGradient>
+  <linearGradient id="fall" x2="0" y2="1"><stop offset="0" stop-color="#1a1005" stop-opacity=".9"/><stop offset=".35" stop-color="#1a1005" stop-opacity=".25"/><stop offset=".7" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></linearGradient><linearGradient id="box" x2="0" y2="1"><stop offset="0" stop-color="#3a3c45"/><stop offset=".2" stop-color="#1b1c21"/><stop offset="1" stop-color="#0c0d10"/></linearGradient>
+  <radialGradient id="lit" cx=".5" cy="1.050" r="1" gradientTransform="matrix(1 0 0 .9 0 .1)"><stop offset="0" stop-color="#fff3d6"/><stop offset=".45" stop-color="#f3d9a4"/><stop offset=".8" stop-color="#cf9f59"/><stop offset="1" stop-color="#8d6330"/></radialGradient><linearGradient id="bezel" x2="0" y2="1"><stop offset="0" stop-color="#f0d8a2"/><stop offset=".1" stop-color="#a97f42"/><stop offset=".55" stop-color="#5d411a"/><stop offset=".9" stop-color="#9c7439"/><stop offset="1" stop-color="#e2c489"/></linearGradient><linearGradient id="shade" x2="0" y2="1"><stop offset="0" stop-color="#1a0d02" stop-opacity=".62"/><stop offset=".28" stop-color="#1a0d02" stop-opacity="0"/></linearGradient><linearGradient id="glass" x2=".55" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".42" stop-color="#fff" stop-opacity=".07"/><stop offset=".43" stop-color="#fff" stop-opacity="0"/></linearGradient>
+  <linearGradient id="plate0" x2="1" y2="1"><stop offset="0" stop-color="#e2bd78"/><stop offset=".5" stop-color="#a27a40"/><stop offset="1" stop-color="#d9b26c"/></linearGradient><linearGradient id="plate1" x2="1" y2="1"><stop offset="0" stop-color="#f2efe9"/><stop offset=".5" stop-color="#96928c"/><stop offset="1" stop-color="#dad6cf"/></linearGradient>
+  <g id="pedal"><path d="M-15 44Q-14 52 0 53 14 52 15 44V48Q14 57 0 58-14 57-15 48Z" fill="url(#lip)"/><path d="M-6 3C-6 24-15 34-15 45-14 52-6 53 0 53S14 52 15 45C15 34 6 24 6 3Z" fill="url(#brass)"/><path d="M-6 3C-6 24-15 34-15 45-14 52-6 53 0 53S14 52 15 45C15 34 6 24 6 3Z" fill="url(#fall)"/><path d="M-9 47Q-4 49.500 2 49.500" fill="none" stroke="#fffbe9" stroke-width="1.600" stroke-linecap="round" opacity=".7"/></g></svg>
+<section id="more" hidden aria-labelledby="moretitle">
+  <header><h2 id="moretitle" data-t="settings"></h2><p id="hint" aria-live="off"></p>
+    <label id="glow"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="sung" d="M3.500 3v18M7 3v18M17 3v18M20.500 3v18"/><path d="M12 3C14.700 9 14.700 15 12 21C9.300 15 9.300 9 12 3Z"/></svg><input id="shine" type="range" min="0" max="200" step="5" value="100" data-t="glow.0@aria-label"><output></output></label>
+    <button id="stop" class="icon" data-t="stop@aria-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M7 7h10v10H7Z"/></svg></button>
+    <button id="motion" class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8M8 21h8"/><path class="v0" d="M12 3C19 9 19 15 12 21C5 15 5 9 12 3ZM12 3V21"/><path class="v1" d="M12 3C16 9 16 15 12 21"/><path class="v2" d="M12 3V21"/></svg></button>
+    <button id="reset" class="icon" data-t="reset@aria-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.500 9a7.500 7.500 0 1 1-1 4.500M5 4.500V9h4.500"/></svg></button>
+    <button id="back" class="icon" data-t="back@aria-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/></svg></button></header>
+  <div id="groups"><div id="graphs"></div><div id="plain"></div></div>
+  <div id="curve" class="plot"><svg role="img" data-t="curve@aria-label"><path class="grid"/><path class="fill"/><path class="hit"/><path class="line"/><circle class="grip" r="6.5"/><circle class="grip" r="6.5"/><circle class="grip" r="6.5"/></svg></div>
+  <div id="tail" class="plot"><svg role="img" data-t="tail@aria-label"><path class="grid"/><g class="ticks"/><path class="fill"/><path class="glow"/><path class="note"/><path class="inner"/><path class="line"/><circle class="grip" r="6.5"/><circle class="grip" r="6.5"/><circle class="grip small" r="5"/></svg></div>
+  <div id="press" class="plot"><svg role="img" data-t="press@aria-label"><path class="grid"/><g class="ticks"/><path class="even"/><path class="fill"/><path class="line"/><path class="frame"/><path class="bar"/><circle class="grip" r="6.5"/><circle class="grip" r="6.5"/><circle class="now" r="4.5"/></svg></div>
+  <div id="stand" class="plot"><input id="mics" type="range" min="0" max="100"><canvas aria-hidden="true"></canvas><p id="fixed"></p></div>
+</section>
+
+<main id="stage"><div id="in">
+  <canvas id="plate" aria-hidden="true"></canvas>
+  <canvas id="str" role="img" data-t="strings@aria-label"></canvas>
+  <div id="felt"></div>
+  <div id="keys" role="application" data-t="keys@aria-label"></div>
+</div></main>
+
+<section id="face">
+  <h1 data-t="tag@title" aria-label="Sine Grand"><svg id="mark" viewBox="0 0 40 40" aria-hidden="true"><path d="M3 38V3M8.7 38V3.6M14.4 38V6.5M20 38V13M25.7 38V21M31.4 38V27M37 38V30"/></svg><svg id="word" /*WORDBOX*/ aria-hidden="true"><path d="/*WORDPATH*/"/></svg></h1>
+  <div id="pianos" role="group" data-t="set.piano.0@aria-label"></div>
+  <p id="sum"><b id="count">0</b> <span id="unit" data-t="unit"></span></p>
+  <p id="say" role="status"></p>
+</section>
+
+<div id="pan"><label><span data-t="pan"></span><input id="mv" type="range" min="0" max="1000" value="500"></label></div>
+
+<footer>
+  <button id="ped" aria-pressed="false"><svg viewBox="0 0 108 62" aria-hidden="true"><use href="#pedal" x="20" class="idle"/><use href="#pedal" x="54" class="idle"/><g class="foot"><use href="#pedal" x="88"/></g><rect x="1" y="1" width="106" height="13" rx="3" fill="url(#box)" stroke="#4b4d57"/></svg></button>
+  <button id="flip" class="icon" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 19V5M4 9l4-4 4 4M16 5v14M12 15l4 4 4-4"/></svg></button>
+  <button id="demo" class="icon web" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid go" d="M8.500 6v12l9.500-6Z"/><path class="solid" d="M7 7h10v10H7Z"/></svg></button>
+  <button id="midi" class="icon web" aria-pressed="false" data-t="midi@aria-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10.300 3.200v2h3.400v-2"/><path class="pins" d="M7 12v.01M8.500 15.500v.01M12 17v.01M15.500 15.500v.01M17 12v.01"/></svg></button>
+  <button id="pc" class="icon web kb" aria-haspopup="true" aria-expanded="false" data-t="pc@aria-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.500h18v11H3ZM7.500 12.500v5M12 12.500v5M16.500 12.500v5"/><path class="pins" d="M7.500 7.500v4M12 7.500v4M16.500 7.500v4"/></svg></button>
+  <div id="pick" class="pick"><button id="prev" data-t="prev@aria-label"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button><button id="sound" aria-haspopup="true" aria-expanded="false"><small></small><b></b></button><button id="next" data-t="next@aria-label"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button></div>
+  <div id="dials"></div>
+  <span id="vu" role="img" data-t="level@aria-label"></span>
+  <span class="end">
+    <button id="set" class="icon" aria-expanded="false" aria-controls="more" data-t="settings@aria-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 6h9M17.500 6h3M3.500 12h2.500M11 12h9.500M3.500 18h11M19.500 18h1"/><circle cx="15" cy="6" r="2.500"/><circle cx="8.500" cy="12" r="2.500"/><circle cx="17" cy="18" r="2.500"/></svg></button>
+    <button id="lang" class="icon" aria-haspopup="true" aria-expanded="false" data-t="language@aria-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.700 2.500 4 5.500 4 9s-1.300 6.500-4 9c-2.700-2.500-4-5.500-4-9s1.300-6.500 4-9Z"/></svg></button>
+    <button id="how" class="icon" aria-expanded="false" aria-controls="help" data-t="how@aria-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.300 9.300a2.700 2.700 0 1 1 4.200 2.250C12.500 12.200 12 12.800 12 13.900M12 16.900v.05"/></svg></button>
+    <button id="from" class="icon" aria-expanded="false" aria-controls="credits" data-t="credits@aria-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9.500a3.900 3.900 0 1 0 0 5"/></svg></button></span>
+</footer>
+<div id="sounds" class="menu" hidden></div>
+<div id="langs" class="menu" hidden></div>
+<div id="pcs" class="menu web" role="group" data-t="pc@aria-label" hidden><h3 data-t="pc"></h3><div><button id="odn" class="icon" data-t="odn@aria-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 6 8.500 12l6 6"/></svg></button><output id="oct"></output><button id="oup" class="icon" data-t="oup@aria-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 6l6 6-6 6"/></svg></button></div><label data-t="velH@title"><span data-t="vel"></span><input id="vel" type="range" min="10" max="127" value="76"><output id="velo"></output></label></div>
+<aside id="help" class="sheet" hidden></aside>
+<aside id="credits" class="sheet" hidden></aside>
+
+<script id="engine">/*ENGINE*/</script>
+<script id="data" type="text/plain">/*DATA*/</script>
+<script id="core" type="text/plain">/*WASM*/</script>
+<script>/*WORDS*/</script>
+<script>/*DEMO*/</script>
+<script>/*SOUND*/</script>
+<script>/*HARP*/</script>
+<script>/*APP*/</script>
+</body>
+</html>

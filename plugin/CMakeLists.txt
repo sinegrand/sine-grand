@@ -1,0 +1,65 @@
+# Sine Grand as a plug-in: VST3 on Windows and macOS, Audio Unit on macOS.
+#   git clone --depth 1 https://github.com/iPlug2/iPlug2
+#   cd iPlug2/Dependencies/IPlug && ./download-vst3-sdk.sh v3.8.1_build_84
+#   cmake -S plugin -B build/plugin -DIPLUG2_DIR=<path to iPlug2>
+#   cmake --build build/plugin --config Release
+cmake_minimum_required(VERSION 3.18)
+project(SineGrand VERSION 1.1.0)
+set(IPLUG2_DIR "" CACHE PATH "where iPlug2 is")
+if(NOT EXISTS "${IPLUG2_DIR}/iPlug2.cmake")
+  message(FATAL_ERROR "Tell me where iPlug2 is: -DIPLUG2_DIR=<path>")
+endif()
+include(${IPLUG2_DIR}/iPlug2.cmake)
+find_package(iPlug2 REQUIRED)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+# The numbers and the window become part of the program, so the plug-in has no loose files
+set(made ${CMAKE_CURRENT_BINARY_DIR}/made)
+set(root ${CMAKE_CURRENT_SOURCE_DIR}/..)
+file(MAKE_DIRECTORY ${made})
+file(GLOB ui CONFIGURE_DEPENDS ${root}/ui/*)
+set(banks ${root}/data/salamander.bin ${root}/data/steinway-near.bin ${root}/data/steinway-far.bin)      # in the order of PIANOS in engine/settings.js
+set(numbers "")
+set(i 0)
+foreach(file ${banks})
+  add_custom_command(OUTPUT ${made}/numbers${i}.cpp DEPENDS ${file} embed.cmake
+    COMMAND ${CMAKE_COMMAND} -DIN=${file} -DOUT=${made}/numbers${i}.cpp -DNAME=Numbers${i} -P ${CMAKE_CURRENT_SOURCE_DIR}/embed.cmake)
+  list(APPEND numbers ${made}/numbers${i}.cpp)
+  math(EXPR i "${i} + 1")
+endforeach()
+add_custom_command(OUTPUT ${made}/page_data.cpp DEPENDS ${ui} ${root}/engine/settings.js ${root}/tools/build.py embed.cmake
+  COMMAND ${Python3_EXECUTABLE} ${root}/tools/build.py --plugin ${made}/page.html
+  COMMAND ${CMAKE_COMMAND} -DIN=${made}/page.html -DOUT=${made}/page_data.cpp -DNAME=Page -P ${CMAKE_CURRENT_SOURCE_DIR}/embed.cmake)
+
+iplug_add_plugin(${PROJECT_NAME}
+  SOURCES SineGrand.cpp SineGrand.h engine.h engine.cpp effects.h effects.cpp settings.h numbers.cpp kernel.h ${numbers} ${made}/page_data.cpp
+  FORMATS VST3 AU
+  UI WEBVIEW
+  DEFINES VST3_NUM_MIDI_IN_CHANS=16 VST3_NUM_CC_CHANS=16 RESULT_DIAGNOSTICS_LEVEL=0   # no folder names of this computer in the program; notes and pedal on any MIDI channel
+)
+
+# iPlug2 lets every plug-in in every program share one folder for its window, and WebView2 refuses to open a second one there with other start options. See windowFolder in SineGrand.cpp
+if(WIN32)
+  set_source_files_properties(${IPLUG_DIR}/Extras/WebView/IPlugWebView_win.cpp PROPERTIES COMPILE_DEFINITIONS WebViewCachePath=SineGrandWindowFolder)
+endif()
+
+# Offline checks of the engine alone, see test/render.cpp
+add_executable(render EXCLUDE_FROM_ALL test/render.cpp engine.cpp effects.cpp numbers.cpp ${numbers})
+target_compile_features(render PRIVATE cxx_std_17)
+
+# A small plug-in host for the checks, see test/host.cpp
+if(WIN32)
+  set(sdk ${IPLUG2_DIR}/Dependencies/IPlug/VST3_SDK)
+  set(vst ${sdk}/public.sdk/source/vst)
+  add_executable(host EXCLUDE_FROM_ALL test/host.cpp engine.cpp effects.cpp numbers.cpp ${numbers}
+    ${vst}/hosting/eventlist.cpp ${vst}/hosting/hostclasses.cpp ${vst}/hosting/module.cpp ${vst}/hosting/module_win32.cpp ${vst}/hosting/parameterchanges.cpp
+    ${vst}/hosting/plugprovider.cpp ${vst}/hosting/pluginterfacesupport.cpp ${vst}/hosting/processdata.cpp ${vst}/hosting/connectionproxy.cpp
+    ${vst}/utility/stringconvert.cpp ${vst}/vstinitiids.cpp ${sdk}/public.sdk/source/common/memorystream.cpp ${sdk}/public.sdk/source/common/threadchecker_win32.cpp
+    ${sdk}/public.sdk/source/common/commonstringconvert.cpp ${sdk}/public.sdk/source/common/commoniids.cpp ${sdk}/pluginterfaces/base/coreiids.cpp
+    ${sdk}/pluginterfaces/base/funknown.cpp ${sdk}/pluginterfaces/base/ustring.cpp ${sdk}/base/source/fobject.cpp ${sdk}/base/source/fstring.cpp
+    ${sdk}/base/source/fdebug.cpp ${sdk}/base/source/updatehandler.cpp ${sdk}/base/source/baseiids.cpp ${sdk}/base/thread/source/flock.cpp)
+  target_compile_features(host PRIVATE cxx_std_17)
+  target_include_directories(host PRIVATE ${sdk})
+  target_compile_definitions(host PRIVATE RELEASE NOMINMAX _CRT_SECURE_NO_WARNINGS _SILENCE_ALL_CXX17_DEPRECATION_WARNINGS)
+  target_link_libraries(host PRIVATE ole32 shell32 user32 gdi32 uuid)
+endif()
