@@ -36,6 +36,7 @@ The build fetches all of this code; the only things from it in the repository ar
 | [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2), Microsoft Corporation | shows the window on Windows | BSD 3-Clause |
 | [WIL](https://github.com/microsoft/wil), Microsoft Corporation | helper code for WebView2 | MIT |
 | [JSON for Modern C++](https://github.com/nlohmann/json), Niels Lohmann | messages between engine and window | MIT |
+| [Destroy FX AU Utilities](http://destroyfx.org/), Sophia Poirier, in the form that comes with iPlug2 | presets in the Audio Unit, only on a Mac | BSD 3-Clause |
 
 Anyone who passes on the built plug-in has to pass on their licence texts as well. `tools/package.py` puts them all into the zip.
 

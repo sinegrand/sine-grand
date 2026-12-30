@@ -21,7 +21,9 @@ json = "Copyright (c) 2013-2026 Niels Lohmann\n\n" + mit[mit.index("Permission i
 texts = [
     ("Salamander Grand Piano V3 by Alexander Holm, the recordings Salamander was measured from (CC BY 3.0)", read(ROOT / "licences" / "CC-BY-3.0.txt")),
     ("bitKlavier Grand Sample Library, Piano Bar and Stage Lid ORTF Mic Images, by Matthew Wang, Andrés Villalta, Jeffrey Gordon, Katie Chou, Christien Ayers and Daniel Trueman, Princeton University, the recordings Concert D was measured from (CC BY 4.0)", read(ROOT / "licences" / "CC-BY-4.0.txt")), ("iPlug2", read(IPLUG / "LICENSE.txt")), ("WDL", wdl), ("VST3 SDK", mit), ("JSON for Modern C++ (MIT License)", json),
-] + ([] if MAC else [
+] + ([
+    ("Destroy FX AU Utilities, a changed part of it is in the Audio Unit", re.search(r"/\*(.*?)\*/", read(IPLUG / "IPlug/AUv2/dfx-au-utilities.c"), re.S)[1].replace("\n\t", "\n").strip()),
+] if MAC else [
     ("WebView2 SDK", read(BUILD / "_deps/webview2/LICENSE.txt") + "\n\n" + read(BUILD / "_deps/webview2/NOTICE.txt")), ("WIL", read(BUILD / "_deps/wil-src/LICENSE")),
 ])
 licences = "\n\n\n".join(f"{'=' * 80}\n{name}\n{'=' * 80}\n\n{text}" for name, text in texts) + "\n"
