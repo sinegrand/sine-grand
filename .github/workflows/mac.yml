@@ -23,14 +23,14 @@ jobs:
       - name: Get iPlug2 and the VST3 SDK
         run: |
           git init -q iPlug2 && cd iPlug2
-          git fetch -q --depth 1 https://github.com/iPlug2/iPlug2 $IPLUG2 && git checkout -q FETCH_HEAD
+          git fetch -q --depth 1 https://github.com/iPlug2/iPlug2 $IPLUG2 && git checkout -q FETCH_HEAD && git apply ../plugin/iplug2-mac.patch
           cd Dependencies/IPlug && rm -rf VST3_SDK
           git clone -q --depth 1 --branch $VST3_SDK --recurse-submodules --shallow-submodules https://github.com/steinbergmedia/vst3sdk VST3_SDK
       - name: Build the plug-ins and the checks
         run: |
           which ninja || brew install ninja
           cmake -S plugin -B build/plugin -G Ninja -DCMAKE_BUILD_TYPE=Release -DIPLUG2_DIR=$PWD/iPlug2 -DIPLUG2_UNIVERSAL=ON -DIPLUG_DEPLOY_PLUGINS=OFF
-          cmake --build build/plugin --target SineGrand-au SineGrand-vst3 host au render
+          cmake --build build/plugin --target SineGrand-au SineGrand-vst3 host au vst3window render
       - name: Build Steinberg's validator
         run: |
           cmake -S iPlug2/Dependencies/IPlug/VST3_SDK -B build/sdk -G Xcode -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF > sdk.log || { tail -40 sdk.log; exit 1; }
@@ -40,7 +40,7 @@ jobs:
       - name: Pack
         run: |
           python3 tools/package.py iPlug2
-          mkdir -p checks && cp build/plugin/{host,au,render} $(find build/sdk/bin -name validator -type f | head -1) checks/
+          mkdir -p checks && cp build/plugin/{host,au,vst3window,render} $(find build/sdk/bin -name validator -type f | head -1) checks/
           for f in checks/*; do echo "$f: $(lipo -archs $f)"; done
           tar -cf checks.tar checks
       - uses: actions/upload-artifact@v7
@@ -55,6 +55,7 @@ jobs:
       matrix: { mac: [macos-15, macos-26, macos-15-intel] }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 30
+    env: { SHARED_COMPUTER: 1 }                        # these machines are shared, so how long things take is told but not judged
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8

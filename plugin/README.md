@@ -22,12 +22,15 @@ CMake also fetches Microsoft's WebView2 SDK and WIL. The result is `build/plugin
 You need Xcode, CMake and Ninja. Get iPlug2 and the VST3 SDK as above, then:
 
 ```
+git -C <path to iPlug2> apply $PWD/plugin/iplug2-mac.patch
 cmake -S plugin -B build/plugin -G Ninja -DCMAKE_BUILD_TYPE=Release -DIPLUG2_DIR=<path to iPlug2> -DIPLUG2_UNIVERSAL=ON -DIPLUG_DEPLOY_PLUGINS=OFF
-cmake --build build/plugin --target SineGrand-au SineGrand-vst3 host au render
+cmake --build build/plugin --target SineGrand-au SineGrand-vst3 host au vst3window render
 python3 tools/package.py <path to iPlug2>
 ```
 
-The zip in `dist/` holds `SineGrand.component` and `SineGrand.vst3`, and `INSTALL.txt` says where they go and how to open them although Apple has not checked them. `.github/workflows/mac.yml` does all this for every push to the branch `mac`, and then runs `tools/check_mac.sh` on an Apple Silicon and on an Intel Mac: Steinberg's `validator`, Apple's `auval`, the same `host` as on Windows, and `au` (`test/au.mm`), a small Audio Unit host that also opens the window.
+The patch mends four things in iPlug2 that matter in a Mac DAW: the Audio Unit follows the sample rate of the project, the window survives being closed in any order, the DAW keeps its keyboard shortcuts while the window is in front, and a preset may have a long name.
+
+The zip in `dist/` holds `SineGrand.component` and `SineGrand.vst3`, and `INSTALL.txt` says where they go and how to open them although Apple has not checked them. `.github/workflows/mac.yml` does all this for every push to the branch `mac`, and then runs `tools/check_mac.sh` on an Apple Silicon and on an Intel Mac: Steinberg's `validator`, Apple's `auval`, the same `host` as on Windows, and `au` (`test/au.mm`), a small Audio Unit host that also opens the window, and `vst3window` (`test/vst3.mm`) for the window of the VST3. No DAW is among the checks.
 
 ## Settings
 

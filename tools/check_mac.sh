@@ -1,6 +1,6 @@
 #!/bin/bash
 # Install the packed test build for this user of a Mac and run every check that needs no DAW: Steinberg's validator, Apple's auval, and our own two hosts.
-# usage: tools/check_mac.sh <SineGrand-...-macos-test.zip> <folder with validator, host, au and render> <folder for the reports>
+# usage: tools/check_mac.sh <SineGrand-...-macos-test.zip> <folder with validator, host, au, vst3window and render> <folder for the reports>
 # It replaces a Sine Grand that is already in ~/Library/Audio/Plug-Ins.
 set -u
 zip=$1; tools=$(cd "$2" && pwd); mkdir -p "$3"; reports=$(cd "$3" && pwd); bad=0
@@ -22,5 +22,6 @@ try kernels "$tools/render" --kernels
 try validator "$tools/validator" $plugs/VST3/SineGrand.vst3
 LINES_SHOWN=40 try vst3 "$tools/host" $plugs/VST3/SineGrand.vst3
 LINES_SHOWN=40 try auval auval -v aumu SnGd SiGr
-LINES_SHOWN=50 try au "$tools/au" "$reports/window.png"
+LINES_SHOWN=100 try au "$tools/au" "$reports/au.png"
+LINES_SHOWN=100 try vst3window "$tools/vst3window" $plugs/VST3/SineGrand.vst3 "$reports/vst3.png"
 echo; echo "failed: $bad"; exit $((bad > 0))

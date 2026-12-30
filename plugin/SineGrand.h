@@ -37,6 +37,7 @@ private:
   std::string Page() const;
 
   std::unique_ptr<sinegrand::Engine> mEngine;
+  std::atomic<bool> mAgain {false};                        // an Audio Unit host wants silence: the next block sees to it
   std::mutex mSwap;                                        // held only while the sample rate changes, so the window never looks at an engine that is being replaced
   IMidiQueue mMidi;
   std::array<std::atomic<uint8_t>, sinegrand::kKeys> mHits {}, mDown {};   // for the picture: how often each key was struck, and which are held

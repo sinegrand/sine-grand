@@ -1,0 +1,101 @@
+diff --git a/IPlug/AUv2/IPlugAU.cpp b/IPlug/AUv2/IPlugAU.cpp
+index c812e8f..838498d 100644
+--- a/IPlug/AUv2/IPlugAU.cpp
++++ b/IPlug/AUv2/IPlugAU.cpp
+@@ -112,7 +112,7 @@ inline bool IPlugAU::GetStrFromDict(CFDictionaryRef pDict, const char* key, char
+   if (pValue)
+   {
+     CStrLocal cStr(pValue);
+-    strcpy(value, cStr.Get());
++    snprintf(value, 64, "%s", cStr.Get()); // SineGrand: presetName in SetState holds 64
+     return true;
+   }
+   value[0] = '\0';
+@@ -1215,9 +1215,10 @@ OSStatus IPlugAU::SetProperty(AudioUnitPropertyID propID, AudioUnitScope scope,
+         {
+           pBus->mConnected = false; // plug channel connections are updated on the next render
+         }
+-        if (pASBD->mSampleRate > 0.0)
++        if (pASBD->mSampleRate > 0.0 && pASBD->mSampleRate != GetSampleRate())
+         {
+           SetSampleRate(pASBD->mSampleRate);
++          OnReset(); // SineGrand: or the plug-in goes on at the old rate
+         }
+       }
+       else
+@@ -2300,6 +2301,7 @@ OSStatus IPlugAU::DoInitialize(IPlugAU* _this)
+   }
+ 
+   _this->mActive = true;
++  _this->OnReset(); // SineGrand: a host need not set the rate or the block size
+   _this->OnParamReset(kReset);
+   _this->OnActivate(true);
+   
+diff --git a/IPlug/Extras/WebView/IPlugWKWebView.mm b/IPlug/Extras/WebView/IPlugWKWebView.mm
+index a6ca144..8611418 100644
+--- a/IPlug/Extras/WebView/IPlugWKWebView.mm
++++ b/IPlug/Extras/WebView/IPlugWKWebView.mm
+@@ -139,7 +139,7 @@
+         }
+     }
+     
+-    return YES;
++    return NO; // SineGrand: the page has no shortcuts, all of them belong to the DAW
+ }
+ #endif
+ @end
+diff --git a/IPlug/Extras/WebView/IPlugWebViewEditorDelegate.mm b/IPlug/Extras/WebView/IPlugWebViewEditorDelegate.mm
+index 61a4d8f..b3cf1cd 100644
+--- a/IPlug/Extras/WebView/IPlugWebViewEditorDelegate.mm
++++ b/IPlug/Extras/WebView/IPlugWebViewEditorDelegate.mm
+@@ -52,6 +52,7 @@ using namespace iplug;
+   WebViewEditorDelegate* mDelegate;
+ }
+ - (void) removeFromSuperview;
++- (void) forget; // SineGrand: the plug-in is gone, or has a newer view
+ - (id) initWithEditorDelegate: (WebViewEditorDelegate*) pDelegate;
+ @end
+ 
+@@ -78,11 +79,17 @@ using namespace iplug;
+ {
+ #ifdef AU_API
+   //For AUv2 this is where we know about the window being closed, close via delegate
+-  mDelegate->CloseWindow();
++  if (mDelegate)
++    mDelegate->CloseWindow();
+ #endif
+   [super removeFromSuperview];
+ }
+ 
++- (void) forget
++{
++  mDelegate = nullptr;
++}
++
+ @end
+ 
+ WebViewEditorDelegate::WebViewEditorDelegate(int nParams)
+@@ -95,7 +102,8 @@ WebViewEditorDelegate::~WebViewEditorDelegate()
+ {
+   CloseWindow();
+   
+-  PLATFORM_VIEW* pHelperView = (PLATFORM_VIEW*) mView;
++  IPLUG_WKWEBVIEW_EDITOR_HELPER* pHelperView = (IPLUG_WKWEBVIEW_EDITOR_HELPER*) mView;
++  [pHelperView forget];
+   [pHelperView release];
+   mView = nullptr;
+ }
+@@ -103,6 +111,13 @@ WebViewEditorDelegate::~WebViewEditorDelegate()
+ void* WebViewEditorDelegate::OpenWindow(void* pParent)
+ {
+   PLATFORM_VIEW* pParentView = (PLATFORM_VIEW*) pParent;
++
++  if (mView) // SineGrand: a view from before may still be on the screen, and is taken away after this one has come
++  {
++    [(IPLUG_WKWEBVIEW_EDITOR_HELPER*) mView forget];
++    [(IPLUG_WKWEBVIEW_EDITOR_HELPER*) mView release];
++    mView = nullptr;
++  }
+     
+   IPLUG_WKWEBVIEW_EDITOR_HELPER* pHelperView = [[IPLUG_WKWEBVIEW_EDITOR_HELPER alloc] initWithEditorDelegate: this];
+   mView = (void*) pHelperView;

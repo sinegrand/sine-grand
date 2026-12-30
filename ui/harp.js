@@ -101,7 +101,7 @@ const Harp = (() => {
         vec2 along = a.zw - a.xy; float len = length(along), px = 1. / u.w; vec2 t = along / len, n = vec2(-t.y, t.x); at = vec2((p.x - .5) * (len + 2. * px), p.y * (b.x + px)); size = vec2(len / 2., b.x); soft = b.y; ink = c;
         vec2 q = ((a.xy + a.zw) / 2. + t * at.x + n * at.y) / u.xy; gl_Position = vec4(q.x * 2. - 1., 1. - q.y * 2., 0, 1);
       }`;
-    function card() {
+    function strings() {
       bend = flat = null; gl = live.getContext("webgl2", { antialias: false }); if (!gl) return;                                       // without a graphics card the strings are a still picture; the sound does not need it
       const make = (vertex, fragment, corners, each) => {
         const g = gl.createProgram(); for (const [kind, code] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, HEAD + fragment]]) { const s = gl.createShader(kind); gl.shaderSource(s, code); gl.compileShader(s); gl.attachShader(g, s); }
@@ -115,6 +115,7 @@ const Harp = (() => {
       flat = make(FLAT, "in vec2 at; in vec2 size; in vec4 ink; in float soft; uniform vec4 u; out vec4 o; void main() { vec2 e = clamp((size - abs(at)) * u.w + .5, 0., 1.); float r = length(at / size); o = ink * (soft > .5 ? r < .35 ? mix(1., .32, r / .35) : max(0., .32 * (1. - r) / .65) : e.x * e.y); }", [0, -1, 1, -1, 0, 1, 1, 1], [["a", 4], ["b", 2], ["c", 4]]);
       gl.enable(gl.BLEND); same = false;
     }
+    function card() { try { strings(); } catch (e) { gl = bend = flat = null; console.warn("Strings", e.message); } }                 // a graphics card that gives up halfway counts as none: the window must open all the same
     live.addEventListener("webglcontextlost", e => e.preventDefault()); live.addEventListener("webglcontextrestored", card);
 
     const A = new Float32Array(8), near = i => { let m = 0; for (let j = i - 1; j <= i + 1; j++) if (j >= 0 && j < 352 && show[j] > m) m = show[j]; return m; };

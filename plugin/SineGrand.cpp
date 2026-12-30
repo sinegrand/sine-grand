@@ -38,6 +38,9 @@ SineGrand::SineGrand(const InstanceInfo& info) : Plugin(info, MakeConfig(kSettin
 // -- sound
 
 void SineGrand::OnReset() {
+#ifdef AU_API
+  if (mEngine && mEngine->rate() == GetSampleRate()) { mAgain = true; return; }   // an Audio Unit host may ask for this while another thread is in the middle of a block
+#endif
   mMidi.Clear();
   for (auto& d : mDown) d = 0;
   mPedal = false; mFoot = -1;
@@ -76,7 +79,8 @@ void SineGrand::Play(const IMidiMsg& msg) {
 }
 
 void SineGrand::ProcessBlock(sample**, sample** outputs, int nFrames) {
-  float left[kBlock], right[kBlock]; if (mEngine) MovePedal();
+  float left[kBlock], right[kBlock]; if (mAgain.exchange(false) && mEngine) { for (auto& d : mDown) d = 0; mPedal = false; mFoot = -1; mEngine->reset(); }
+  if (mEngine) MovePedal();
   for (int at = 0; at < nFrames;) {
     while (!mMidi.Empty() && mMidi.Peek().mOffset <= at) { if (mEngine) Play(mMidi.Peek()); mMidi.Remove(); }
     int n = std::min(kBlock, nFrames - at);
