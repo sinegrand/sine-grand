@@ -29,7 +29,8 @@ texts = [
 ]) + ([("GNU libstdc++ and libgcc", """Parts of the C++ library of GCC are built into SineGrand.so. They are under the GNU General Public License, version 3,
 with the GCC Runtime Library Exception, version 3.1, which allows this without passing the GPL on to the plug-in:
 https://www.gnu.org/licenses/gcc-exception-3.1.html
-WebKitGTK and GTK are not in this package. The plug-in uses the ones of your system.""")] if LINUX else [])
+WebKitGTK and GTK are not in this package. The plug-in uses the ones of your system.""")] if LINUX else []) + ([
+    ("Destroy FX AU Utilities, a changed part of it is in the Audio Unit", re.search(r"/\*(.*?)\*/", read(IPLUG / "IPlug/AUv2/dfx-au-utilities.c"), re.S)[1].replace("\n\t", "\n").strip())] if MAC else [])
 licences = "\n\n\n".join(f"{'=' * 80}\n{name}\n{'=' * 80}\n\n{text}" for name, text in texts) + "\n"
 credit = """There are two pianos in it, the switch is under the name at the top right.
 Concert D was measured from the "bitKlavier Grand Sample Library" (Piano Bar and Stage Lid ORTF Mic Images)
